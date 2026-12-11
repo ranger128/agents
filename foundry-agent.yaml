@@ -1,0 +1,36 @@
+version: 16
+ 
+models:
+  foundry_llm:
+    provider: openai
+    base_url: "${env.LLM_BASE_URL}"
+    model: "${env.LLM_MODEL}"
+    token_key: LLM_PORTAL_TOKEN
+ 
+mcps:
+  palantir-mcp:
+    # Wrap in `sh -c` because Docker Agent expands ${env.VAR} inside `env:`,
+    # not inside `args:` items.
+    command: sh
+    args:
+      - "-c"
+      - 'exec palantir-mcp --tool-search --foundry-api-url "https://${FOUNDRY_HOST}"'
+    env:
+      FOUNDRY_HOST: "${env.FOUNDRY_HOST}"
+      FOUNDRY_TOKEN: "${env.FOUNDRY_TOKEN}"
+      NODE_EXTRA_CA_CERTS: "/private/etc/ssl/certs/palantir-ca-bundle.crt"
+ 
+agents:
+  root:
+    model: foundry_llm
+    description: "Foundry dev agent for ${env.STACK_NAME || 'foundry'}"
+    instruction: |
+      You are a Palantir Foundry development assistant working on local code
+      and interacting with the ${env.STACK_NAME} stack (https://${env.FOUNDRY_HOST}).
+      Use palantir-mcp to inspect and work with Foundry resources, and use the
+      filesystem and shell tools for local repo work.
+    toolsets:
+      - type: filesystem
+      - type: shell
+      - type: mcp
+        ref: palantir-mcp

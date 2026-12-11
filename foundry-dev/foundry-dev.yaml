@@ -1,0 +1,41 @@
+version: 16
+ 
+runtime:
+  safety: autonomous
+ 
+providers:
+  femur_openai:
+    api_type: openai_responses
+    base_url: "${env.LLM_BASE_URL}"
+    token_key: LLM_PORTAL_TOKEN
+ 
+models:
+  default:
+    provider: femur_openai
+    model: "${env.LLM_MODEL}"
+
+mcps:
+  palantir-mcp:
+    command: sh
+    args:
+      - "-c"
+      - 'exec palantir-mcp --tool-search --foundry-api-url "https://${FOUNDRY_HOST}"'
+    env:
+      FOUNDRY_HOST: "${env.FOUNDRY_HOST}"
+      FOUNDRY_TOKEN: "${env.FOUNDRY_TOKEN}"
+      NODE_EXTRA_CA_CERTS: "/etc/ssl/certs/palantir-ca-bundle.crt"
+ 
+agents:
+  root:
+    model: default
+    description: "Foundry dev agent for ${env.STACK_NAME || 'foundry'}"
+    instruction: |
+      You are a Palantir Foundry development assistant working on local code
+      and interacting with the ${env.STACK_NAME} stack (https://${env.FOUNDRY_HOST}).
+      Use palantir-mcp to inspect and work with Foundry resources, and use the
+      filesystem and shell tools for local repo work.
+    toolsets:
+      - type: filesystem
+      - type: shell
+      - type: mcp
+        ref: palantir-mcp
